@@ -97,7 +97,10 @@
                         <a href="#\" class="btn btn-primary" v-on:click="DisplayTable()"> Start </a>
                     </div>
                     <div class="card-body" v-show="TableReady">
-                        <a href="#\" class="btn btn-success" v-on:click="SaveResult()"> Save </a>
+                        <div class="btn-group" role="group">
+                            <a href="#\" class="btn btn-primary" v-on:click="SaveProgress()">Save Progress</a>
+                            <a href="#\" class="btn btn-success" v-on:click="SaveResult()">Download Files</a>
+                        </div>
                     </div>
                     <div class="card-footer" v-if="vConFooter">
                         <ul id="vConsole"></ul>
@@ -269,6 +272,27 @@
                 target = $("#vConsole"),
                 appendAtBottom = true
             );
+            
+            // Load saved progress if available
+            const savedData = localStorage.getItem("absaProgressData");
+            if (savedData) {
+                try {
+                    const decompressedData = LZipper.decompress(savedData);
+                    const parsedData = JSON.parse(decompressedData);
+                    this.PreABSAData = parsedData;
+                    this.DataReady = true;
+                    this.TableReady = true;
+                    this.vConFooter = false;
+                    console.info("Previous work loaded successfully!");
+                } catch (error) {
+                    console.error("Error loading saved data:", error);
+                }
+            }
+
+            // Add auto-save when closing tab
+            window.addEventListener('beforeunload', (e) => {
+                this.SaveProgress();
+            });
         },
         methods: {
             Range: (from, to, step = 1) => [...Array(Math.floor((to - from) / step) + 1)].map((_, i) => from + i * step),
@@ -555,6 +579,14 @@
                         complete: () => console["debug"]("Data Loaded Successfully!")
                     });
                 });
+            },
+            SaveProgress: function () {
+                if (!this.TableReady) return;
+                
+                // Save current state to localStorage
+                const compressedData = LZipper.compress(JSON.stringify(this.PreABSAData));
+                localStorage.setItem("absaProgressData", compressedData);
+                alert("Progress saved successfully!");
             },
             SaveResult: function () {
                 let ABSATrainingSet = _.chain(ABSADPT.PreABSAData)
